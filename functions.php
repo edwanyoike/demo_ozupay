@@ -45,6 +45,156 @@ add_filter( 'woocommerce_add_to_cart_redirect', function (): string {
 	return wc_get_checkout_url();
 } );
 
+// Give the OzuPay checkout its own stable URL while continuing to use the
+// WooCommerce product archive and the existing shop template.
+add_action( 'init', function (): void {
+	add_rewrite_rule( '^ozupay/?$', 'index.php?post_type=product&ozupay_demo=1', 'top' );
+} );
+
+add_filter( 'query_vars', function ( array $query_vars ): array {
+	$query_vars[] = 'ozupay_demo';
+	return $query_vars;
+} );
+
+add_action( 'pre_get_posts', function ( WP_Query $query ): void {
+	if ( is_admin() || ! $query->is_main_query() || '1' !== $query->get( 'ozupay_demo' ) ) {
+		return;
+	}
+
+	$query->set( 'post_type', 'product' );
+	$query->set( 'posts_per_page', 2 );
+	$query->set( 'order', 'ASC' );
+	$query->set( 'orderby', 'menu_order title' );
+	$query->set( 'meta_query', [
+		[
+			'key'   => '_ozupay_checkout_demo',
+			'value' => 'yes',
+		],
+	] );
+} );
+
+add_filter( 'redirect_canonical', function ( $redirect_url ) {
+	return '1' === get_query_var( 'ozupay_demo' ) ? false : $redirect_url;
+} );
+
+// Search-catalogue products demonstrate discovery only. Keep their product
+// pages and prices visible, but never offer or accept a purchase action.
+function ozpd_search_demo_product_is_purchasable( bool $purchasable, WC_Product $product ): bool {
+	$product_id = $product->is_type( 'variation' ) ? $product->get_parent_id() : $product->get_id();
+	return 'catalogue-v1' === get_post_meta( $product_id, '_turbo_search_demo_seed', true ) ? false : $purchasable;
+}
+add_filter( 'woocommerce_is_purchasable', 'ozpd_search_demo_product_is_purchasable', 10, 2 );
+add_filter( 'woocommerce_variation_is_purchasable', 'ozpd_search_demo_product_is_purchasable', 10, 2 );
+
+// Compact reference catalogue shown beneath the Turbo Search field.
+add_shortcode( 'ozpd_turbo_catalog', function (): string {
+	$product_ids = get_posts( [
+		'post_type'      => 'product',
+		'post_status'    => 'publish',
+		'posts_per_page' => 2000,
+		'orderby'        => 'title',
+		'order'          => 'ASC',
+		'fields'         => 'ids',
+		'meta_key'       => '_turbo_search_demo_seed',
+		'meta_value'     => 'catalogue-v1',
+	] );
+
+	ob_start();
+	?>
+	<div class="ozpd-catalog-wrap" role="region" aria-label="Searchable demo products" tabindex="0">
+		<table class="ozpd-catalog-table">
+			<thead><tr><th>Product</th><th>Category</th><th>SKU</th><th>Price</th><th>Stock</th></tr></thead>
+			<tbody>
+			<?php foreach ( $product_ids as $product_id ) :
+				$product = wc_get_product( $product_id );
+				if ( ! $product ) {
+					continue;
+				}
+				$categories = wp_get_post_terms( $product_id, 'product_cat', [ 'fields' => 'names' ] );
+				?>
+				<tr>
+					<td><a href="<?php echo esc_url( $product->get_permalink() ); ?>"><img src="<?php echo esc_url( wp_get_attachment_image_url( $product->get_image_id(), 'woocommerce_thumbnail' ) ); ?>" alt="" loading="lazy" width="40" height="40"><span><?php echo esc_html( $product->get_name() ); ?></span></a></td>
+					<td><?php echo esc_html( implode( ', ', $categories ) ); ?></td>
+					<td><code><?php echo esc_html( $product->get_sku() ); ?></code></td>
+					<td><?php echo wp_kses_post( $product->get_price_html() ); ?></td>
+					<td><span class="ozpd-stock-dot" aria-hidden="true"></span><?php esc_html_e( 'In stock', 'ozupay-demo' ); ?></td>
+				</tr>
+			<?php endforeach; ?>
+			</tbody>
+		</table>
+	</div>
+	<?php
+	return (string) ob_get_clean();
+} );
+
+/**
+ * Give the deliberately minimal demo products clear, durable presentation
+ * without depending on the generated catalogue names and lorem ipsum stored
+ * in the demo database. Physical products exercise shipping/address fields;
+ * virtual products exercise the shorter checkout path.
+ */
+function ozpd_demo_product_copy( int $product_id ): array {
+	$is_virtual = get_post_meta( $product_id, '_virtual', true ) === 'yes';
+
+	return $is_virtual
+		? [
+			'name'        => 'Digital product checkout',
+			'description' => 'The quickest test, with no shipping address required.',
+		]
+		: [
+			'name'        => 'Physical product checkout',
+			'description' => 'See the complete checkout, including delivery details.',
+		];
+}
+
+add_filter( 'the_title', function ( string $title, int $post_id ): string {
+	// Keep search-demo catalogue content and product links intact.
+	if ( get_post_meta( $post_id, '_turbo_search_demo_seed', true ) === 'catalogue-v1' ) {
+		return $title;
+	}
+	if ( $post_id > 0 && get_post_type( $post_id ) === 'product' ) {
+		return ozpd_demo_product_copy( $post_id )['name'];
+	}
+	return $title;
+}, 10, 2 );
+
+add_filter( 'woocommerce_product_get_name', function ( string $name, WC_Product $product ): string {
+	// Keep search-demo catalogue content and product links intact.
+	if ( get_post_meta( $product->get_id(), '_turbo_search_demo_seed', true ) === 'catalogue-v1' ) {
+		return $name;
+	}
+	return ozpd_demo_product_copy( $product->get_id() )['name'];
+}, 10, 2 );
+
+add_filter( 'woocommerce_product_get_short_description', function ( string $description, WC_Product $product ): string {
+	// Keep search-demo catalogue content and product links intact.
+	if ( get_post_meta( $product->get_id(), '_turbo_search_demo_seed', true ) === 'catalogue-v1' ) {
+		return $description;
+	}
+	return '<p>' . esc_html( ozpd_demo_product_copy( $product->get_id() )['description'] ) . '</p>';
+}, 10, 2 );
+
+add_filter( 'woocommerce_product_get_description', function ( string $description, WC_Product $product ): string {
+	// Keep search-demo catalogue content and product links intact.
+	if ( get_post_meta( $product->get_id(), '_turbo_search_demo_seed', true ) === 'catalogue-v1' ) {
+		return $description;
+	}
+	return '<p>' . esc_html( ozpd_demo_product_copy( $product->get_id() )['description'] ) . '</p>';
+}, 10, 2 );
+
+// Product images and titles should start the demo, not open generated product
+// detail URLs whose slugs and taxonomy came from the original sample data.
+add_filter( 'post_type_link', function ( string $url, WP_Post $post ): string {
+	// Keep search-demo catalogue content and product links intact.
+	if ( get_post_meta( $post->ID, '_turbo_search_demo_seed', true ) === 'catalogue-v1' ) {
+		return $url;
+	}
+	if ( $post->post_type === 'product' && function_exists( 'wc_get_checkout_url' ) ) {
+		return add_query_arg( 'add-to-cart', $post->ID, wc_get_checkout_url() );
+	}
+	return $url;
+}, 10, 2 );
+
 // Default country: Kenya.
 add_filter( 'default_checkout_billing_country', function (): string { return 'KE'; } );
 
@@ -241,7 +391,7 @@ add_filter( 'woocommerce_single_product_zoom_enabled', '__return_false' );
 // the product ID already rendered by WooCommerce and let its normal server-side
 // add-to-cart handler populate the cart during the checkout navigation.
 add_action( 'wp_footer', function (): void {
-	if ( ! function_exists( 'is_shop' ) || ! is_shop() ) {
+	if ( '1' !== get_query_var( 'ozupay_demo' ) ) {
 		return;
 	}
 	?>
@@ -401,7 +551,7 @@ add_action( 'template_redirect', function (): void {
 	$order    = $order_id ? wc_get_order( $order_id ) : false;
 
 	if ( ! $order instanceof WC_Order || '' === $key || ! hash_equals( $order->get_order_key(), $key ) ) {
-		wp_safe_redirect( home_url( '/shop/' ) );
+		wp_safe_redirect( home_url( '/ozupay/' ) );
 		exit;
 	}
 
@@ -735,17 +885,19 @@ add_action( 'ozpd_daily_reset', function (): void {
 	}
 } );
 
-// ── Homepage + empty-checkout redirect → shop ─────────────────────────────────
+// ── Empty-checkout redirect → OzuPay demo ─────────────────────────────────────
 
 add_action( 'template_redirect', function (): void {
-	if ( is_front_page() ) {
-		wp_redirect( home_url( '/shop/' ), 302 );
+	// /ozupay/ shares the product archive internally. Redirect only the public
+	// WooCommerce /shop/ URL back to the main demo dashboard.
+	if ( function_exists( 'is_shop' ) && is_shop() && '1' !== get_query_var( 'ozupay_demo' ) ) {
+		wp_safe_redirect( home_url( '/' ), 302 );
 		exit;
 	}
 
-	// Redirect /checkout/ to /shop/ when cart is empty (avoids blank page).
+	// Redirect an empty checkout to the two OzuPay demo products.
 	if ( function_exists( 'is_checkout' ) && is_checkout() && WC()->cart && WC()->cart->is_empty() && ! is_wc_endpoint_url() ) {
-		wp_redirect( home_url( '/shop/' ), 302 );
+		wp_redirect( home_url( '/ozupay/' ), 302 );
 		exit;
 	}
 } );

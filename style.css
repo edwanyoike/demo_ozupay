@@ -2,7 +2,7 @@
 Theme Name:  OzuPay Demo
 Template:    twentytwentyfive
 Description: Minimal sandbox demo theme for demo.ozupay.com — products, checkout, buy-the-plugin CTAs.
-Version:     1.3.11
+Version:     1.3.19
 */
 
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
@@ -519,6 +519,7 @@ body.woocommerce-checkout .wc-block-components-notice-banner.is-success { displa
     .ozpd-products-label { display: block; }
     .ozpd-products-hint { margin-top: 10px !important; }
 }
+
 @media (max-width: 430px) {
     .ozpd-wordmark { display: none; }
     .ozpd-sandbox-pill { margin-left: auto; }
@@ -2315,4 +2316,168 @@ body { background: #f6f8f5; color: #10251b; }
     .ozpd-products-label h2 { font-size: 25px; line-height: 1.15; }
     .ozpd-products-hint { max-width: 290px; font-size: 10px; line-height: 1.3 !important; }
     .ozpd-get-btn { height: 40px !important; min-height: 40px !important; padding: 0 16px !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; line-height: 1 !important; white-space: nowrap; }
+}
+
+/* ── 1.3.13 compact desktop shop; keep after all legacy overrides ───────── */
+@media (min-width: 901px) {
+    .ozpd-hero,
+    .ozpd-products-label,
+    .ozpd-products-section,
+    .ozpd-cta-section,
+    .ozpd-footer { max-width: 960px !important; }
+
+    .ozpd-hero { padding-top: 20px !important; padding-bottom: 18px !important; gap: 28px !important; }
+    .ozpd-hero-copy { max-width: 590px !important; }
+    .ozpd-hero-h1 { max-width: 590px !important; font-size: clamp(32px,2.8vw,40px) !important; line-height: 1.04 !important; }
+    .ozpd-demo-note { max-width: 310px !important; }
+    .ozpd-products-label { padding-top: 13px !important; padding-bottom: 9px !important; }
+    .ozpd-products-label h2 { font-size: 20px !important; }
+    .ozpd-products-hint { max-width: 470px !important; font-size: 9.5px !important; }
+    .ozpd-products-section { padding-bottom: 18px !important; }
+    .ozpd-products-section .wc-block-product-template { gap: 16px !important; }
+    .ozpd-products-section .wc-block-components-product-image,
+    .ozpd-products-section .wc-block-components-product-image img { min-height: 88px !important; height: 88px !important; }
+    .ozpd-products-section .wc-block-product > .wp-block-group { min-height: 88px !important; padding: 9px 12px 10px !important; }
+    .ozpd-products-section .wp-block-post-title a { font-size: 14px !important; }
+    .ozpd-price-row,
+    .ozpd-price-row .wc-block-components-product-price,
+    .ozpd-price-row .wc-block-components-product-button { min-height: 38px !important; }
+    .ozpd-products-section .wc-block-components-product-button__button { height: 38px !important; padding: 0 16px !important; }
+    .ozpd-cta-section { padding-bottom: 18px !important; }
+    .ozpd-promo { min-height: 88px !important; padding: 16px 24px !important; }
+    .ozpd-promo-text h2 { font-size: 20px !important; }
+    .ozpd-promo-cta { min-height: 42px !important; padding: 11px 17px !important; }
+}
+
+/* ── Turbo Search demo ───────────────────────────────────────────────────── */
+.ozpd-search-page { max-width: 960px; margin: 0 auto; padding: 52px 24px 64px; }
+.ozpd-search-intro { max-width: 660px; margin: 0 auto 28px; text-align: center; }
+.ozpd-search-intro h1 { margin: 0 0 12px; font-size: clamp(34px, 5vw, 50px); line-height: 1.05; letter-spacing: -.045em; }
+.ozpd-search-intro > p:last-child { margin: 0; color: var(--muted); font-size: 17px; }
+.ozpd-search-demo { max-width: 720px !important; margin: 0 auto 42px !important; padding: 26px 28px 20px; border: 1px solid var(--bdr); border-radius: 16px; background: var(--surf); box-shadow: 0 12px 35px rgba(16,37,27,.06); }
+.ozpd-search-demo .ozpd-turbo-search { width: min(100%, 620px); margin: 0 auto; display: flex; }
+.ozpd-search-demo .wcs-sb-form { width: 100%; }
+.ozpd-search-suggestions { margin: 14px 0 0 !important; color: var(--muted2); font-size: 12px; }
+.ozpd-catalog-panel { max-width: 960px !important; margin: 0 auto !important; }
+.ozpd-catalog-heading { margin-bottom: 14px; }
+.ozpd-catalog-heading h2 { margin: 0 0 3px; font-size: 22px; letter-spacing: -.02em; }
+.ozpd-catalog-heading p { margin: 0; color: var(--muted); font-size: 13px; }
+.ozpd-product-count { flex: 0 0 auto; padding: 6px 10px; border: 1px solid var(--bdr); border-radius: 999px; background: var(--surf); color: var(--g-dk) !important; font-size: 11px !important; font-weight: 700; }
+.ozpd-catalog-wrap { max-height: 430px; overflow: auto; border: 1px solid var(--bdr); border-radius: 12px; background: var(--surf); scrollbar-gutter: stable; }
+.ozpd-catalog-table { width: 100%; border: 0; border-collapse: collapse; font-size: 12px; }
+.ozpd-catalog-table th { position: sticky; top: 0; z-index: 2; padding: 10px 12px; border: 0; border-bottom: 1px solid var(--bdr); background: #f2f6f3; color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .06em; text-align: left; text-transform: uppercase; }
+.ozpd-catalog-table td { padding: 7px 12px; border: 0; border-bottom: 1px solid #edf1ee; color: var(--muted); vertical-align: middle; white-space: nowrap; }
+.ozpd-catalog-table tr:last-child td { border-bottom: 0; }
+.ozpd-catalog-table tbody tr:hover { background: #f8faf8; }
+.ozpd-catalog-table td:first-child { width: 44%; white-space: normal; }
+.ozpd-catalog-table td:first-child a { display: flex; align-items: center; gap: 10px; color: var(--dark); font-weight: 700; text-decoration: none; }
+.ozpd-catalog-table img { width: 38px; height: 38px; flex: 0 0 38px; border-radius: 7px; background: #f1f4f2; object-fit: cover; }
+.ozpd-catalog-table code { padding: 3px 5px; border-radius: 4px; background: #f1f4f2; color: #526159; font-size: 10px; }
+.ozpd-stock-dot { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--g); }
+
+@media (max-width: 700px) {
+    .ozpd-search-page { padding: 34px 16px 44px; }
+    .ozpd-search-demo { padding: 20px 16px 17px; }
+    .ozpd-catalog-table th:nth-child(2), .ozpd-catalog-table td:nth-child(2),
+    .ozpd-catalog-table th:nth-child(3), .ozpd-catalog-table td:nth-child(3) { display: none; }
+    .ozpd-catalog-table td:first-child { width: 60%; }
+}
+
+/* ── OzuPay checkout demo page ───────────────────────────────────────────── */
+.ozpd-ozupay-hero { max-width: 760px !important; min-height: 0 !important; margin: 0 auto !important; padding: 52px 24px 34px !important; display: flex !important; flex-direction: column; align-items: center !important; justify-content: center; gap: 20px !important; text-align: center; }
+.ozpd-ozupay-hero .ozpd-hero-copy { max-width: 760px !important; }
+.ozpd-ozupay-hero .ozpd-hero-h1 { max-width: none !important; margin-bottom: 14px !important; font-size: clamp(36px,4.2vw,52px) !important; line-height: 1.06 !important; letter-spacing: -.04em !important; }
+.ozpd-ozupay-hero .ozpd-hero-sub { max-width: 660px; margin: 0 auto; font-size: 16px; line-height: 1.55; }
+.ozpd-ozupay-hero .ozpd-demo-note { width: auto !important; max-width: none !important; margin: 0 !important; padding: 10px 14px; text-align: left; }
+.ozpd-ozupay-main .ozpd-products-label,
+.ozpd-ozupay-main .ozpd-products-section,
+.ozpd-ozupay-main .ozpd-cta-section { max-width: 960px !important; }
+.ozpd-ozupay-main .ozpd-products-label { padding-top: 20px !important; }
+.ozpd-ozupay-main .ozpd-products-section { padding-bottom: 18px !important; }
+.ozpd-ozupay-main .ozpd-cta-section { padding-bottom: 32px !important; }
+
+@media (max-width: 760px) {
+    .ozpd-ozupay-hero { padding: 36px 18px 26px !important; }
+    .ozpd-ozupay-hero .ozpd-hero-h1 { font-size: 36px !important; }
+    .ozpd-ozupay-main .ozpd-products-label { display: block; margin: 0 18px; }
+    .ozpd-ozupay-main .ozpd-products-hint { max-width: none; margin-top: 8px !important; text-align: left; }
+}
+
+/* Keep the shared demo navigation visible and full-width on every route. */
+header.wp-block-template-part { position: sticky !important; top: 0; z-index: 1000; width: 100%; max-width: none !important; }
+.ozpd-sticky-top { width: 100%; max-width: none !important; }
+.ozpd-nav-bar { width: 100%; margin: 0 auto; box-sizing: border-box; }
+body.admin-bar header.wp-block-template-part { top: 32px; }
+@media (max-width: 782px) {
+    body.admin-bar header.wp-block-template-part { top: 46px; }
+}
+
+/* Keep product discovery available from the sticky header on every demo page. */
+.ozpd-nav-bar .ozpd-header-search {
+    --otsw-primary: #12a866;
+    width: min(30vw, 310px) !important;
+    max-width: 310px !important;
+    height: 36px !important;
+    margin: 0 auto !important;
+    flex: 1 1 240px;
+}
+.ozpd-nav-bar .ozpd-header-search .otsw-form-input {
+    padding-left: 14px !important;
+    font-size: 12px !important;
+    line-height: 36px !important;
+}
+.ozpd-nav-bar .ozpd-header-search .otsw-form-btn {
+    width: 36px !important;
+    height: 36px !important;
+    background: #12a866 !important;
+}
+.ozpd-nav-bar .ozpd-header-search .otsw-form-btn svg {
+    width: 16px !important;
+    height: 16px !important;
+}
+
+@media (max-width: 980px) {
+    .ozpd-nav-bar {
+        height: auto !important;
+        min-height: 64px;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        flex-wrap: wrap;
+    }
+    .ozpd-nav-bar .ozpd-header-search {
+        order: 3;
+        width: 100% !important;
+        max-width: none !important;
+        flex-basis: 100%;
+    }
+    .ozpd-nav-hide-xs { display: none; }
+}
+
+/* ── Main demo dashboard ─────────────────────────────────────────────────── */
+.ozpd-dashboard { max-width: 960px; margin: 0 auto; padding: 72px 24px 64px; }
+.ozpd-dashboard-intro { max-width: 660px; margin: 0 auto 42px; text-align: center; }
+.ozpd-dashboard-intro h1 { margin: 0 0 14px; font-size: clamp(42px,6vw,64px); line-height: 1; letter-spacing: -.055em; }
+.ozpd-dashboard-intro > p:last-child { margin: 0; color: var(--muted); font-size: 17px; line-height: 1.6; }
+.ozpd-demo-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 22px; }
+.ozpd-demo-card { display: flex; min-height: 410px; padding: 28px; flex-direction: column; border: 1px solid var(--bdr); border-radius: 18px; background: var(--surf); box-shadow: 0 14px 40px rgba(16,37,27,.06); }
+.ozpd-demo-card__top { display: flex; margin-bottom: 24px; align-items: center; justify-content: space-between; }
+.ozpd-demo-card__icon { display: grid; width: 46px; height: 46px; place-items: center; border-radius: 13px; color: #fff; font-size: 23px; font-weight: 800; }
+.ozpd-demo-card__icon--pay { background: var(--g); }
+.ozpd-demo-card__icon--search { background: #2563eb; }
+.ozpd-demo-card__status { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 11px; font-weight: 700; }
+.ozpd-demo-card__status span { width: 7px; height: 7px; border-radius: 50%; background: var(--g); }
+.ozpd-demo-card__eyebrow { margin: 0 0 7px; color: var(--g-dk); font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.ozpd-demo-card h2 { margin: 0 0 12px; font-size: 28px; letter-spacing: -.035em; }
+.ozpd-demo-card > p:not(.ozpd-demo-card__eyebrow) { margin: 0 0 18px; color: var(--muted); font-size: 14px; line-height: 1.6; }
+.ozpd-demo-card ul { margin: 0 0 28px; padding: 0; list-style: none; }
+.ozpd-demo-card li { position: relative; margin: 8px 0; padding-left: 20px; color: #526159; font-size: 13px; }
+.ozpd-demo-card li::before { content: '✓'; position: absolute; left: 0; color: var(--g); font-weight: 800; }
+.ozpd-demo-card__button { display: flex; min-height: 46px; margin-top: auto; padding: 0 16px; align-items: center; justify-content: space-between; border-radius: 10px; background: var(--dark); color: #fff; font-size: 13px; font-weight: 700; text-decoration: none; }
+.ozpd-demo-card__button:hover { background: var(--g-dk); color: #fff; }
+.ozpd-dashboard-note { margin: 28px 0 0; color: var(--muted2); font-size: 12px; text-align: center; }
+@media (max-width: 700px) {
+    .ozpd-dashboard { padding: 42px 16px 48px; }
+    .ozpd-dashboard-intro { margin-bottom: 28px; }
+    .ozpd-demo-grid { grid-template-columns: 1fr; }
+    .ozpd-demo-card { min-height: 380px; padding: 22px; }
 }

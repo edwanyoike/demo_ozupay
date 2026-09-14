@@ -1,0 +1,39 @@
+<!-- wp:template-part {"slug":"header","tagName":"header"} /-->
+<main class="ozpd-search-page">
+<!-- wp:html -->
+<section class="ozpd-search-intro">
+    <p class="ozpd-eyebrow">Interactive product-search demo</p>
+    <h1>Try Turbo Search</h1>
+    <p>Search 2,000 sample products by name, brand, category, or SKU.</p>
+</section>
+<!-- /wp:html -->
+<!-- wp:group {"className":"ozpd-search-demo","layout":{"type":"constrained"}} -->
+<div class="wp-block-group ozpd-search-demo">
+    <!-- wp:shortcode -->
+    [turbo_search placeholder="Search 2,000 demo products…" class="ozpd-turbo-search"]
+    <!-- /wp:shortcode -->
+    <!-- wp:paragraph {"align":"center","className":"ozpd-search-suggestions"} -->
+    <p class="has-text-align-center ozpd-search-suggestions">Try “phone”, “watch”, “dress”, “laptop”, or a typo such as “iphnoe”.</p>
+    <!-- /wp:paragraph -->
+</div>
+<!-- /wp:group -->
+<!-- wp:group {"className":"ozpd-catalog-panel","layout":{"type":"constrained"}} -->
+<div class="wp-block-group ozpd-catalog-panel">
+    <!-- wp:group {"className":"ozpd-catalog-heading","layout":{"type":"flex","flexWrap":"nowrap","justifyContent":"space-between","verticalAlignment":"bottom"}} -->
+    <div class="wp-block-group ozpd-catalog-heading">
+        <!-- wp:group {"layout":{"type":"constrained"}} -->
+        <div class="wp-block-group">
+            <!-- wp:heading {"level":2} --><h2 class="wp-block-heading">Products you can search</h2><!-- /wp:heading -->
+            <!-- wp:paragraph --><p>Browse the complete demo catalogue below.</p><!-- /wp:paragraph -->
+        </div>
+        <!-- /wp:group -->
+        <!-- wp:paragraph {"className":"ozpd-product-count"} --><p class="ozpd-product-count">2,000 products</p><!-- /wp:paragraph -->
+    </div>
+    <!-- /wp:group -->
+    <!-- wp:shortcode -->
+    [ozpd_turbo_catalog]
+    <!-- /wp:shortcode -->
+</div>
+<!-- /wp:group -->
+</main>
+<!-- wp:template-part {"slug":"footer","tagName":"footer"} /-->
