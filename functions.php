@@ -31,12 +31,8 @@ add_action( 'after_setup_theme', function (): void {
 	add_theme_support( 'wc-product-gallery-slider' );
 } );
 
-add_action( 'before_woocommerce_init', function (): void {
-	if ( class_exists( \Automattic\WooCommerce\Utilities\FeaturesUtil::class ) ) {
-		\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', __FILE__, true );
-		\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'cart_checkout_blocks', __FILE__, true );
-	}
-} );
+// (No FeaturesUtil::declare_compatibility() here: WooCommerce only reads those
+// declarations from plugins, so a theme's __FILE__ was silently ignored.)
 
 // ── UX tweaks ─────────────────────────────────────────────────────────────────
 
@@ -147,7 +143,13 @@ function ozpd_demo_product_copy( int $product_id ): array {
 		];
 }
 
-add_filter( 'the_title', function ( string $title, int $post_id ): string {
+// Untyped on purpose: some plugins apply 'the_title' with a null title or with
+// a single argument, and strict scalar types here turned that into a fatal.
+add_filter( 'the_title', function ( $title, $post_id = 0 ) {
+	$post_id = (int) $post_id;
+	if ( $post_id <= 0 ) {
+		return $title;
+	}
 	// Keep search-demo catalogue content and product links intact.
 	if ( get_post_meta( $post_id, '_turbo_search_demo_seed', true ) === 'catalogue-v1' ) {
 		return $title;
@@ -157,6 +159,13 @@ add_filter( 'the_title', function ( string $title, int $post_id ): string {
 	}
 	return $title;
 }, 10, 2 );
+
+// The checkout cards send visitors to /checkout/?add-to-cart=..., and a
+// crawler that reaches one of those URLs fills a cart and opens a session.
+// Keep bots off them.
+add_filter( 'robots_txt', function ( $output ) {
+	return rtrim( (string) $output ) . "\nDisallow: /*add-to-cart=\n";
+}, 10, 1 );
 
 add_filter( 'woocommerce_product_get_name', function ( string $name, WC_Product $product ): string {
 	// Keep search-demo catalogue content and product links intact.
@@ -466,12 +475,17 @@ add_action( 'wp_footer', function (): void {
 
 	// Fallback poll: keeps the badge in sync on shop pages where wp.data is
 	// not loaded (Product Collection uses Interactivity API, not Redux).
-	setInterval(function () {
+	// Store API responses can't be cached, so every poll is a PHP request:
+	// poll slowly, never from a hidden tab, and refresh once on return.
+	function refreshCount() {
+		if (document.hidden) return;
 		fetch('/wp-json/wc/store/v1/cart', { credentials: 'include' })
 			.then(function (r) { return r.ok ? r.json() : null; })
 			.then(function (d) { if (d) updateCount(d.items_count || 0); })
 			.catch(function () {});
-	}, 3000);
+	}
+	setInterval(refreshCount, 15000);
+	document.addEventListener('visibilitychange', refreshCount);
 })();
 
 // ── Reset countdown ticker — time remaining until the next 00:00 UTC reset ──
@@ -974,11 +988,28 @@ add_action( 'woocommerce_email_after_order_table', function ( \WC_Order $order, 
 // secret), so granting that capability would hand both to anyone on the
 // internet, not just intended testers.
 //
+// The role holds only 'read', WooCommerce's 'view_admin_dashboard' (so
+// WooCommerce does not bounce it out of wp-admin), and OzuPay Pro's
+// 'ozupay_mpesa_view_reports' — the capability Pro's Dashboard and Transaction
+// Log check. (OzuPay Free gates those pages on 'ozupay_mpesa_manage_credentials',
+// which this role must never hold, so with Free active the role sees no OzuPay
+// admin page at all; visitors see their own order through the front-end
+// merchant view above instead.)
+//
+// It must NOT hold 'manage_woocommerce'. It used to, and the page allowlist
+// below only ever covered wp-admin screens: admin-ajax.php is skipped on
+// purpose and REST never fires admin_init at all. Core's
+// admin-ajax.php?action=rest-nonce hands any logged-in user a REST nonce, so
+// anyone who opened /?ozpd_demo_login=1 could, from this account, create
+// WooCommerce webhooks (POST /wc/v3/webhooks — siphoning every later visitor's
+// email and phone), disable payment gateways or change store settings, read
+// /wc/v3/system_status, and reach OzuPay's own manage_woocommerce-gated
+// handlers. Capabilities are what every one of those checks, so removing the
+// capability is the real fix; the REST block further down is a second layer.
+//
 // Only 'ozupay' (Dashboard) and 'ozupay-transactions' (Transaction Log) are
-// allow-listed below — NOT every 'ozupay-*' page — because 'manage_woocommerce'
-// alone (which OzuPay's Dashboard/Transactions require, and which the role
-// must have to see them) also unlocks other OzuPay pages that leak secrets or
-// allow persistent exfiltration:
+// allow-listed below — NOT every 'ozupay-*' page — because several other
+// OzuPay pages leak secrets or allow persistent exfiltration:
 //   - System Info prints the live Daraja callback URL with '?token=...'
 //     embedded. That token is the ONLY effective auth gate on the callback
 //     endpoints in sandbox mode (source-IP validation is skipped there — see
@@ -992,6 +1023,16 @@ add_action( 'woocommerce_email_after_order_table', function ( \WC_Order $order, 
 
 define( 'OZPD_DEMO_ROLE', 'ozupay_demo_tester' );
 
+/** Every capability the demo role holds — nothing else is ever left on it. */
+function ozpd_demo_role_caps(): array {
+	return [ 'read', 'view_admin_dashboard', 'ozupay_mpesa_view_reports' ];
+}
+
+/** Whether the current user is the shared, public demo account. */
+function ozpd_is_demo_user(): bool {
+	return is_user_logged_in() && in_array( OZPD_DEMO_ROLE, (array) wp_get_current_user()->roles, true );
+}
+
 /** The only admin.php?page= values the demo role may ever reach. */
 function ozpd_demo_allowed_pages(): array {
 	return [ 'ozupay', 'ozupay-transactions' ];
@@ -1002,17 +1043,21 @@ add_action( 'init', function (): void {
 		add_role( OZPD_DEMO_ROLE, 'OzuPay Demo Tester', [] );
 	}
 
-	// Self-healing: re-grant if WooCommerce/OzuPay ever strip a role's caps.
-	// Deliberately excludes 'ozupay_manage_credentials' — see block comment above.
+	// Self-healing in both directions: re-grant the capabilities the role
+	// needs, and strip anything broader — including 'manage_woocommerce' left
+	// over from earlier versions of this theme. See block comment above.
 	$role = get_role( OZPD_DEMO_ROLE );
 	if ( $role ) {
-		foreach ( [ 'read', 'manage_woocommerce' ] as $cap ) {
+		$wanted = ozpd_demo_role_caps();
+		foreach ( $wanted as $cap ) {
 			if ( ! $role->has_cap( $cap ) ) {
 				$role->add_cap( $cap );
 			}
 		}
-		if ( $role->has_cap( 'ozupay_manage_credentials' ) ) {
-			$role->remove_cap( 'ozupay_manage_credentials' );
+		foreach ( array_keys( array_filter( (array) $role->capabilities ) ) as $cap ) {
+			if ( ! in_array( $cap, $wanted, true ) ) {
+				$role->remove_cap( $cap );
+			}
 		}
 	}
 
@@ -1076,8 +1121,7 @@ add_filter( 'login_redirect', function ( string $redirect_to, string $requested_
  * Strip every admin menu item outside the allow-listed OzuPay pages for the
  * demo role. Removes every other top-level menu (WooCommerce, Users,
  * Plugins, ...) plus OzuPay's own System Info / Webhooks / Settings /
- * About / Go-Live submenus — 'manage_woocommerce' unlocks all of those too,
- * not just Dashboard and Transaction Log.
+ * About / Go-Live submenus, in case a future capability unlocks any of them.
  */
 add_action( 'admin_menu', function (): void {
 	if ( ! is_user_logged_in() || ! in_array( OZPD_DEMO_ROLE, (array) wp_get_current_user()->roles, true ) ) {
@@ -1126,6 +1170,22 @@ add_action( 'admin_init', function (): void {
 		exit;
 	}
 } );
+
+/**
+ * Second layer: the demo account gets no REST API at all, apart from the
+ * WooCommerce Store API the storefront's own cart and checkout use (a demo
+ * tester who goes back to the shop must still be able to check out).
+ * The admin_init guard above never runs for REST requests.
+ */
+add_filter( 'rest_pre_dispatch', function ( $result, $server, $request ) {
+	if ( null !== $result || ! ozpd_is_demo_user() ) {
+		return $result;
+	}
+	if ( 0 === strpos( (string) $request->get_route(), '/wc/store/' ) ) {
+		return $result;
+	}
+	return new WP_Error( 'ozpd_demo_forbidden', 'Not available on the demo account.', [ 'status' => 403 ] );
+}, 10, 3 );
 
 /**
  * Trim the admin bar down to just the essentials for the shared account —
