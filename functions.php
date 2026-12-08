@@ -298,14 +298,69 @@ add_filter( 'woocommerce_checkout_posted_data', function ( array $data ): array 
 	return $data;
 }, 5 );
 
+// Delivery checkout (a cart that needs_shipping()): keep only what a courier
+// needs. Name, phone, email, street and town stay, all real and entered by
+// the customer. Company, apartment, county and postcode are dropped, and
+// country is fixed to Kenya (KES-only gateway, and the demo's flat-rate
+// shipping does not depend on county or postcode). Nothing is faked here:
+// the dropped fields are simply not collected.
+function ozpd_trim_delivery_fields( array $fields ): array {
+	foreach ( [ 'billing', 'shipping' ] as $type ) {
+		if ( empty( $fields[ $type ] ) ) {
+			continue;
+		}
+
+		unset(
+			$fields[ $type ][ "{$type}_company" ],
+			$fields[ $type ][ "{$type}_address_2" ],
+			$fields[ $type ][ "{$type}_state" ],
+			$fields[ $type ][ "{$type}_postcode" ]
+		);
+
+		if ( isset( $fields[ $type ][ "{$type}_country" ] ) ) {
+			$fields[ $type ][ "{$type}_country" ]['type']     = 'hidden';
+			$fields[ $type ][ "{$type}_country" ]['default']  = 'KE';
+			$fields[ $type ][ "{$type}_country" ]['required'] = false;
+			$fields[ $type ][ "{$type}_country" ]['class']    = [ 'ozpd-hidden-address-field' ];
+		}
+
+		if ( isset( $fields[ $type ][ "{$type}_address_1" ] ) ) {
+			$fields[ $type ][ "{$type}_address_1" ]['label']       = 'Delivery address';
+			$fields[ $type ][ "{$type}_address_1" ]['placeholder'] = 'Street, building, house number';
+		}
+	}
+
+	if ( isset( $fields['billing']['billing_phone'] ) ) {
+		$fields['billing']['billing_phone']['label']       = 'Phone';
+		$fields['billing']['billing_phone']['description'] = 'For the courier and the M-Pesa prompt.';
+		$fields['billing']['billing_phone']['placeholder'] = '07XXXXXXXX';
+		$fields['billing']['billing_phone']['required']    = true;
+	}
+
+	unset( $fields['order']['order_comments'] );
+
+	return $fields;
+}
+
+// The country field is hidden on a delivery checkout, so pin the posted
+// value to Kenya: a returning customer's saved country must not override it.
+add_filter( 'woocommerce_checkout_posted_data', function ( array $data ): array {
+	if ( ozpd_cart_needs_real_address() ) {
+		$data['billing_country']  = 'KE';
+		$data['shipping_country'] = 'KE';
+	}
+	return $data;
+}, 6 );
+
 // Minimal checkout: email + phone (required for M-Pesa) only.
 // Name and country aren't needed for a sandbox demo purchase; country is
-// fixed to Kenya below since OzuPay only supports KES. Skipped entirely for a
-// cart that needs_shipping() — a real delivery order needs the customer's
-// real name and address, not the faked/hidden demo shortcut.
+// fixed to Kenya below since OzuPay only supports KES. A cart that
+// needs_shipping() gets ozpd_trim_delivery_fields() instead — a real delivery
+// order needs the customer's real name and address, not the faked/hidden demo
+// shortcut.
 add_filter( 'woocommerce_checkout_fields', function ( array $fields ): array {
 	if ( ozpd_cart_needs_real_address() ) {
-		return $fields;
+		return ozpd_trim_delivery_fields( $fields );
 	}
 
 	unset(
