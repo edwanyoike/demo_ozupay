@@ -139,7 +139,7 @@ function ozpd_demo_product_copy( int $product_id ): array {
 		]
 		: [
 			'name'        => 'Physical product checkout',
-			'description' => 'See the complete checkout, including delivery details.',
+			'description' => 'Test a product with a flat-rate delivery charge.',
 		];
 }
 
@@ -207,38 +207,32 @@ add_filter( 'post_type_link', function ( string $url, WP_Post $post ): string {
 // Default country: Kenya.
 add_filter( 'default_checkout_billing_country', function (): string { return 'KE'; } );
 
-// Fake-address demo shortcut — ONLY for a virtual cart (no real delivery
-// involved). A cart that needs_shipping() (e.g. a physical test product with
-// a flat-rate charge, or anything going through M-Pesa on Delivery) must
-// collect a real address, since that address is where the order actually
-// ships. Faking/hiding it there previously meant a real delivery order
-// silently got "OzuPay demo checkout, Nairobi, 00100" instead of the
-// customer's real address — see ozpd_cart_needs_real_address() below, which
-// every hook in this section is gated on.
-function ozpd_cart_needs_real_address(): bool {
-	return function_exists( 'WC' ) && WC()->cart && WC()->cart->needs_shipping();
-}
+// Demo address shortcut, for every cart. The demo checkout asks only for
+// email and phone, so each order carries the placeholder address below
+// ("OzuPay demo checkout, Nairobi, 00100"), physical products included.
+// The demo is a sandbox store, not a shop that ships. Shipping charges still
+// apply; only the address fields are skipped.
 
 add_filter( 'default_checkout_billing_address_1', function ( $value ) {
-	return ozpd_cart_needs_real_address() ? $value : ozpd_demo_address_defaults()['address_1'];
+	return ozpd_demo_address_defaults()['address_1'];
 } );
 add_filter( 'default_checkout_billing_city', function ( $value ) {
-	return ozpd_cart_needs_real_address() ? $value : ozpd_demo_address_defaults()['city'];
+	return ozpd_demo_address_defaults()['city'];
 } );
 add_filter( 'default_checkout_billing_postcode', function ( $value ) {
-	return ozpd_cart_needs_real_address() ? $value : ozpd_demo_address_defaults()['postcode'];
+	return ozpd_demo_address_defaults()['postcode'];
 } );
 add_filter( 'default_checkout_shipping_country', function ( $value ) {
-	return ozpd_cart_needs_real_address() ? $value : ozpd_demo_address_defaults()['country'];
+	return ozpd_demo_address_defaults()['country'];
 } );
 add_filter( 'default_checkout_shipping_address_1', function ( $value ) {
-	return ozpd_cart_needs_real_address() ? $value : ozpd_demo_address_defaults()['address_1'];
+	return ozpd_demo_address_defaults()['address_1'];
 } );
 add_filter( 'default_checkout_shipping_city', function ( $value ) {
-	return ozpd_cart_needs_real_address() ? $value : ozpd_demo_address_defaults()['city'];
+	return ozpd_demo_address_defaults()['city'];
 } );
 add_filter( 'default_checkout_shipping_postcode', function ( $value ) {
-	return ozpd_cart_needs_real_address() ? $value : ozpd_demo_address_defaults()['postcode'];
+	return ozpd_demo_address_defaults()['postcode'];
 } );
 
 function ozpd_demo_address_defaults(): array {
@@ -252,7 +246,7 @@ function ozpd_demo_address_defaults(): array {
 }
 
 function ozpd_set_demo_customer_address(): void {
-	if ( ! function_exists( 'WC' ) || ! WC()->customer || ozpd_cart_needs_real_address() ) {
+	if ( ! function_exists( 'WC' ) || ! WC()->customer ) {
 		return;
 	}
 
@@ -281,10 +275,6 @@ add_action( 'woocommerce_checkout_update_order_review', 'ozpd_set_demo_customer_
 add_action( 'woocommerce_checkout_process', 'ozpd_set_demo_customer_address', 1 );
 
 add_filter( 'woocommerce_checkout_posted_data', function ( array $data ): array {
-	if ( ozpd_cart_needs_real_address() ) {
-		return $data;
-	}
-
 	$address = ozpd_demo_address_defaults();
 
 	foreach ( [ 'billing', 'shipping' ] as $type ) {
@@ -298,71 +288,15 @@ add_filter( 'woocommerce_checkout_posted_data', function ( array $data ): array 
 	return $data;
 }, 5 );
 
-// Delivery checkout (a cart that needs_shipping()): keep only what a courier
-// needs. Name, phone, email, street and town stay, all real and entered by
-// the customer. Company, apartment, county and postcode are dropped, and
-// country is fixed to Kenya (KES-only gateway, and the demo's flat-rate
-// shipping does not depend on county or postcode). Nothing is faked here:
-// the dropped fields are simply not collected.
-function ozpd_trim_delivery_fields( array $fields ): array {
-	foreach ( [ 'billing', 'shipping' ] as $type ) {
-		if ( empty( $fields[ $type ] ) ) {
-			continue;
-		}
-
-		unset(
-			$fields[ $type ][ "{$type}_company" ],
-			$fields[ $type ][ "{$type}_address_2" ],
-			$fields[ $type ][ "{$type}_state" ],
-			$fields[ $type ][ "{$type}_postcode" ]
-		);
-
-		if ( isset( $fields[ $type ][ "{$type}_country" ] ) ) {
-			$fields[ $type ][ "{$type}_country" ]['type']     = 'hidden';
-			$fields[ $type ][ "{$type}_country" ]['default']  = 'KE';
-			$fields[ $type ][ "{$type}_country" ]['required'] = false;
-			$fields[ $type ][ "{$type}_country" ]['class']    = [ 'ozpd-hidden-address-field' ];
-		}
-
-		if ( isset( $fields[ $type ][ "{$type}_address_1" ] ) ) {
-			$fields[ $type ][ "{$type}_address_1" ]['label']       = 'Delivery address';
-			$fields[ $type ][ "{$type}_address_1" ]['placeholder'] = 'Street, building, house number';
-		}
-	}
-
-	if ( isset( $fields['billing']['billing_phone'] ) ) {
-		$fields['billing']['billing_phone']['label']       = 'Phone';
-		$fields['billing']['billing_phone']['description'] = 'For the courier and the M-Pesa prompt.';
-		$fields['billing']['billing_phone']['placeholder'] = '07XXXXXXXX';
-		$fields['billing']['billing_phone']['required']    = true;
-	}
-
-	unset( $fields['order']['order_comments'] );
-
-	return $fields;
-}
-
-// The country field is hidden on a delivery checkout, so pin the posted
-// value to Kenya: a returning customer's saved country must not override it.
-add_filter( 'woocommerce_checkout_posted_data', function ( array $data ): array {
-	if ( ozpd_cart_needs_real_address() ) {
-		$data['billing_country']  = 'KE';
-		$data['shipping_country'] = 'KE';
-	}
-	return $data;
-}, 6 );
+// No "Ship to a different address?" section either: the demo collects no
+// address at all.
+add_filter( 'woocommerce_cart_needs_shipping_address', '__return_false' );
 
 // Minimal checkout: email + phone (required for M-Pesa) only.
 // Name and country aren't needed for a sandbox demo purchase; country is
-// fixed to Kenya below since OzuPay only supports KES. A cart that
-// needs_shipping() gets ozpd_trim_delivery_fields() instead — a real delivery
-// order needs the customer's real name and address, not the faked/hidden demo
-// shortcut.
+// fixed to Kenya below since OzuPay only supports KES. Applies to every cart,
+// physical products included.
 add_filter( 'woocommerce_checkout_fields', function ( array $fields ): array {
-	if ( ozpd_cart_needs_real_address() ) {
-		return ozpd_trim_delivery_fields( $fields );
-	}
-
 	unset(
 		$fields['billing']['billing_first_name'],
 		$fields['billing']['billing_last_name'],
@@ -420,14 +354,8 @@ add_filter( 'woocommerce_checkout_fields', function ( array $fields ): array {
 
 // Country field is hidden above; orders are always Kenyan (KES-only gateway),
 // and the customer's name isn't collected — fall back to the email handle so
-// admin order lists and emails still show something readable. Skipped for a
-// cart that needs_shipping(), where the fields above were never hidden and
-// the order must keep the real address the customer entered.
+// admin order lists and emails still show something readable.
 add_action( 'woocommerce_checkout_create_order', function ( $order ): void {
-	if ( ozpd_cart_needs_real_address() ) {
-		return;
-	}
-
 	$address = ozpd_demo_address_defaults();
 
 	$order->set_billing_country( $address['country'] );
